@@ -26,6 +26,7 @@ module tt_um_pe8sutd_tiny_vit_approx (
     wire flow_en  = ui_in[1];            // 1: wait for CTS (uio[0] low) before sending
     wire rxd      = sel_pmod ? uio_in[2] : ui_in[3];
     wire cts_n    = uio_in[0];
+    wire slow     = ui_in[2];            // 0: clock / 174 (57600 baud), 1: clock / 1042 (9600 baud)
 
     wire       rx_bit, rx_stb, rx_busy, txd, tx_busy;
     wire [2:0] rx_idx;
@@ -34,7 +35,7 @@ module tt_um_pe8sutd_tiny_vit_approx (
     wire       tx_go;
 
     uart_rx_tx u_uart (
-        .clk(clk), .rst_n(rst_n), .rxd(rxd), .txd(txd), .tx_busy(tx_busy),
+        .clk(clk), .rst_n(rst_n), .rxd(rxd), .slow(slow), .txd(txd), .tx_busy(tx_busy),
         .rx_bit(rx_bit), .rx_stb(rx_stb), .rx_idx(rx_idx), .rx_busy(rx_busy),
         .tx_start(tx_go), .tx_digit(digit)
     );
@@ -96,5 +97,5 @@ module tt_um_pe8sutd_tiny_vit_approx (
     assign uio_out = {digit, rts_n, 1'b0, txd, 1'b0};
     assign uio_oe  = 8'b1111_1010;
 
-    wire _unused = &{ena, ui_in[7:4], ui_in[2], uio_in[7:3], uio_in[1], 1'b0};
+    wire _unused = &{ena, ui_in[7:4], uio_in[7:3], uio_in[1], 1'b0};
 endmodule

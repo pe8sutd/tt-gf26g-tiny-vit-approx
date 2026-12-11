@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Half-duplex 8N1 UART, baud rate = clock / 174 (57600 baud at 10 MHz,
- * 115200 baud at 20 MHz).  One baud counter and one bit counter
+ * 115200 baud at 20 MHz), or clock / 1042 (9600 baud at 10 MHz) when `slow` is 1.  One baud counter and one bit counter
  * are shared by the receiver and the transmitter; an incoming start bit wins.
  *
  * Every character sent starts with one idle (high) bit, so a receiver whose line
@@ -18,6 +18,7 @@ module uart_rx_tx (
     input  wire       clk,
     input  wire       rst_n,
     input  wire       rxd,
+    input  wire       slow,          // 0: clock / 174, 1: clock / 1042
     output wire       txd,
     output wire       tx_busy,       // a character is being sent
     output wire       rx_bit,        // value of the sampled bit
@@ -28,26 +29,28 @@ module uart_rx_tx (
     input  wire [3:0] tx_digit
 );
     reg [1:0] sync;
-    reg [7:0] baud;
+    reg [10:0] baud;
+    wire [10:0] full = slow ? 11'd1041 : 11'd173;
+    wire [10:0] half = slow ? 11'd520  : 11'd86;
     reg [3:0] cnt;                   // 15 = idle bit, 0 = start, 1..8 = data, 9 = stop
     reg       rx_on, tx_on;
 
     wire rx    = sync[1];
-    wire tick  = (baud == 8'd0);
+    wire tick  = (baud == 11'd0);
     wire start = !rx_on && !rx;      // falling edge while not receiving
 
     always @(posedge clk) begin
         if (!rst_n) begin
             sync  <= 2'b11;
-            baud  <= 8'd0;
+            baud  <= 11'd0;
             cnt   <= 4'd0;
             rx_on <= 1'b0;
             tx_on <= 1'b0;
         end else begin
             sync <= {sync[0], rxd};
-            if (start)                     baud <= 8'd86;    // centre of the start bit
-            else if (tx_start || tick)     baud <= 8'd173;
-            else                           baud <= baud - 8'd1;
+            if (start)                     baud <= half;     // centre of the start bit
+            else if (tx_start || tick)     baud <= full;
+            else                           baud <= baud - 11'd1;
 
             if (start || tx_start) begin
                 rx_on <= start;

@@ -11,6 +11,7 @@ from cocotb.triggers import ClockCycles
 from vectors import VECTORS, image
 
 BIT = 174                       # clocks per UART bit (57600 baud at 10 MHz)
+BIT_SLOW = 1042                 # clocks per UART bit with ui[2] = 1 (9600 baud at 10 MHz)
 SEG = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F]
 GL = os.environ.get("GATES") == "yes"
 
@@ -35,8 +36,8 @@ def encode_pass(img, cls):
 
 
 class Uart:
-    def __init__(self, dut, pin=3):
-        self.dut, self.pin = dut, pin
+    def __init__(self, dut, pin=3, bit=BIT):
+        self.dut, self.pin, self.bit = dut, pin, bit
 
     def line(self, v):
         u = int(self.dut.ui_in.value)
@@ -44,12 +45,12 @@ class Uart:
 
     async def send(self, byte):
         self.line(0)
-        await ClockCycles(self.dut.clk, BIT)
+        await ClockCycles(self.dut.clk, self.bit)
         for i in range(8):
             self.line((byte >> i) & 1)
-            await ClockCycles(self.dut.clk, BIT)
+            await ClockCycles(self.dut.clk, self.bit)
         self.line(1)
-        await ClockCycles(self.dut.clk, BIT)
+        await ClockCycles(self.dut.clk, self.bit)
 
     async def recv(self, timeout):
         """Wait for a character on TXD (uio[1]) and return it."""
@@ -58,13 +59,13 @@ class Uart:
             await ClockCycles(self.dut.clk, 8)
             n += 8
             assert n < timeout, "no answer from the chip"
-        await ClockCycles(self.dut.clk, BIT // 2)
+        await ClockCycles(self.dut.clk, self.bit // 2)
         assert ((int(self.dut.uio_out.value) >> 1) & 1) == 0, "bad start bit"
         v = 0
         for i in range(8):
-            await ClockCycles(self.dut.clk, BIT)
+            await ClockCycles(self.dut.clk, self.bit)
             v |= ((int(self.dut.uio_out.value) >> 1) & 1) << i
-        await ClockCycles(self.dut.clk, BIT)
+        await ClockCycles(self.dut.clk, self.bit)
         assert (int(self.dut.uio_out.value) >> 1) & 1, "bad stop bit"
         return v
 
@@ -141,3 +142,23 @@ async def test_pmod_uart(dut):
     ch = await uart.recv(timeout=4000)
     assert ch == ord("0") + expect
     dut._log.info(f"PMOD UART answer '{chr(ch)}' (expected {expect})")
+
+
+@cocotb.test()
+async def test_slow_baud(dut):
+    """ui[2] = 1: the UART runs at clock / 1042 (9600 baud at 10 MHz), receiving and sending."""
+    await setup(dut)
+    dut.ui_in.value = 0b0000_1100               # ui[3] idle high, ui[2] = 1: 9600 baud, USB path
+    await ClockCycles(dut.clk, 2)
+    uart = Uart(dut, bit=BIT_SLOW)
+    v, label, expect = VECTORS[2]
+    img = image(v)
+    for cls in range(10):
+        for byte in encode_pass(img, cls):
+            await uart.send(byte)
+    ch = await uart.recv(timeout=40000)
+    assert ch == ord("0") + expect, f"answer {ch}, expected {expect}"
+    await ClockCycles(dut.clk, 2 * BIT_SLOW)    # uo[4] carries TXD until the stop bit ends
+    assert int(dut.uo_out.value) & 0x7F == SEG[expect], "7-segment"
+    assert int(dut.uio_out.value) >> 4 == expect, "uio digit"
+    dut._log.info(f"9600 baud answer '{chr(ch)}' (expected {expect})")

@@ -33,13 +33,14 @@ Reference for the approximate-computing approach: T. H. Teo, *A Quick Understand
 Network in Preparation for Integrated Circuits Design*, SSRN 5384544 (2025).
 
 The Verilog was checked against `model/golden.py`: 60 MNIST test digits in a core simulation and 12
-digits end to end through the UART in the cocotb testbench. Every answer matched.
+digits end to end through the UART in the cocotb testbench, which also tests the PMOD UART with
+CTS/RTS and the 9,600-baud setting (ui[2] = 1). Every answer matched.
 
 ## Interface
 
 | Path | Pins | Speed |
 |---|---|---|
-| UART to USB (demo board RP2040) | ui[3] = RX, uo[4] = TX | clock / 174 (57,600 baud at 10 MHz) |
+| UART to USB (demo board RP2040) | ui[3] = RX, uo[4] = TX | clock / 174 (57,600 baud at 10 MHz); ui[2] = 1: clock / 1042 (9,600 baud) |
 | UART PMOD with optional flow control | uio[0] CTS, uio[1] TXD, uio[2] RXD, uio[3] RTS; ui[0] = 1 selects it, ui[1] = 1 obeys CTS | same |
 | 7-segment | uo[7:0] | the digit, `-` while busy |
 | Digit | uio[7:4] | binary |

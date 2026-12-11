@@ -50,7 +50,7 @@ approximations cost about one point of accuracy. Real handwriting on the pad may
 - **Serial logit.** The logit and the best logit rotate through 18-bit rings, one bit per clock. A 1-bit
   adder and a 1-bit comparator update them.
 
-### UART protocol (8N1, clock / 174: 57,600 baud at 10 MHz)
+### UART protocol (8N1, clock / 174: 57,600 baud at 10 MHz; with ui[2] = 1, clock / 1042: 9,600 baud)
 
 Each byte's first bit on the line (bit 0) says what kind of byte it is:
 
@@ -91,7 +91,8 @@ character, `'0'` to `'9'`.
    The board's 7-segment display shows the digit.
 
 **With a USB-UART adapter (3.3 V) on the uio PMOD:** set ui[0] = 1 (and ui[1] = 1 if the adapter uses
-CTS/RTS). On the page, choose **USB-UART adapter**, 57,600 baud at a 10 MHz clock.
+CTS/RTS). On the page, choose **USB-UART adapter** and 57,600 baud (ui[2] = 0) or 9,600 baud
+(ui[2] = 1) at a 10 MHz clock.
 
 **From a terminal:** `python3 pad/send_digit.py PORT [--adapter] [--test N]` sends a test digit with
 pyserial.
