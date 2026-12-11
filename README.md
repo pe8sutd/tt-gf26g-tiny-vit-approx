@@ -32,7 +32,7 @@ softmax, no multiplier), and the answer lights the 7-segment display and comes b
 Reference for the approximate-computing approach: T. H. Teo, *A Quick Understanding of Artificial Neural
 Network in Preparation for Integrated Circuits Design*, SSRN 5384544 (2025).
 
-The Verilog was checked against `model/golden.py`: 300 MNIST test digits in a core simulation and 12
+The Verilog was checked against `model/golden.py`: 60 MNIST test digits in a core simulation and 12
 digits end to end through the UART in the cocotb testbench. Every answer matched.
 
 ## Interface
