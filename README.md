@@ -1,42 +1,50 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# Approximate Tiny ViT: a multiplier-free Vision Transformer digit recogniser for Tiny Tapeout GF 26g
 
-- [Read the documentation for project](docs/info.md)
+Draw a digit on a web page. The PC sends it over UART to a tiny **Vision Transformer** on a GF180 Tiny
+Tapeout chip, built with approximate computing (multiplexer multiplies, piecewise-linear activation and
+softmax, no multiplier), and the answer lights the 7-segment display and comes back to the page.
+
+- [Project documentation (datasheet page)](docs/info.md)
+- **Web page:** [pad/index.html](pad/index.html). Open it in Chrome or Edge. It talks to the chip with Web
+  Serial, and without a chip it runs the same integer model itself.
+
+| Folder | Contents |
+|---|---|
+| `src/` | Verilog: `project.v` (top, pins, protocol), `vit_core.v` (the transformer), `vit_rom.v` (weights, generated), `uart_rx_tx.v`, `seg7.v` |
+| `test/` | cocotb testbench. It sends MNIST digits over the UART and checks the answer on the UART, the display and the uio pins, and also tests the PMOD UART with CTS/RTS. |
+| `model/` | `train.py` (quantisation-aware training of the approximations), `golden.py` (bit-exact reference model), `gen_vectors.py` (test vectors), `gen_rom.py` (weights to Verilog), `gen_pad.py` (weights to the web page), `weights.json` |
+| `pad/` | `index.html` (drawing pad, 7-segment view, UART log, scores), `tt_bridge.py` (MicroPython USB-to-UART bridge for the demo board's RP2040), `send_digit.py` (command line) |
+
+## Network
+
+| Item | Value |
+|---|---|
+| Input | 16 × 16 binary image, 16 tokens of 4 × 4 pixels |
+| Patch + position embedding | 16 channels, multiplexer "multiplies" (1-bit pixels); 2-D position embedding |
+| Activation | piecewise linear: 0, slope 1 up to 8, slope 1/4 up to 15 |
+| Attention | one layer, CLS-token query, PWL base-2 softmax (2^i(1 + f/2), 10 levels), 8 value channels |
+| Score, value and classifier weights | signed powers of two: shift multiplexers, no multiplier |
+| Classifier | linear, 10 classes, softmax division removed |
+| Accuracy | 83.5 % on the 10,000 MNIST test digits (16 × 16 binary); exact-multiplier version: 84.7 % |
+
+Reference for the approximate-computing approach: T. H. Teo, *A Quick Understanding of Artificial Neural
+Network in Preparation for Integrated Circuits Design*, SSRN 5384544 (2025).
+
+The Verilog was checked against `model/golden.py`: 300 MNIST test digits in a core simulation and 12
+digits end to end through the UART in the cocotb testbench. Every answer matched.
+
+## Interface
+
+| Path | Pins | Speed |
+|---|---|---|
+| UART to USB (demo board RP2040) | ui[3] = RX, uo[4] = TX | clock / 174 (57,600 baud at 10 MHz) |
+| UART PMOD with optional flow control | uio[0] CTS, uio[1] TXD, uio[2] RXD, uio[3] RTS; ui[0] = 1 selects it, ui[1] = 1 obeys CTS | same |
+| 7-segment | uo[7:0] | the digit, `-` while busy |
+| Digit | uio[7:4] | binary |
 
 ## What is Tiny Tapeout?
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
-
-To learn more and get started, visit https://tinytapeout.com.
-
-## Set up your Verilog project
-
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
-
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
-
-## Enable GitHub actions to build the results page
-
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
-
-## Resources
-
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
-
-## What next?
-
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your
+digital and analog designs manufactured on a real chip. See https://tinytapeout.com.
